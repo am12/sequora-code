@@ -1,0 +1,266 @@
+# Sequora's MCP servers, grouped by function, with the API keys each may use
+# (read by sequora_mcp/middleware/auth.py). The agent itself starts the six servers
+# listed in sequora/agent.py.
+
+servers:
+  # Server 1: Sequence Search & Identification
+  sequence-search:
+    module: sequora_mcp.servers.sequence_search_server
+    description: Fast sequence similarity search and species identification - FIRST STOP for "what is this sequence?"
+    tools:
+      - mmseqs_nucleotide         # FAST nucleotide search (PRIMARY - 100x faster than BLAST)
+      - mmseqs_protein            # FAST protein search (PRIMARY)
+      - blast_nucleotide          # Comprehensive nucleotide BLAST (SECONDARY)
+      - blast_protein             # Comprehensive protein BLAST (SECONDARY)
+      - identify_species          # Fast species identification
+      - blast_species_id          # BLAST-based species ID
+    rate_limit: 1.0
+    execution_mode: hybrid  # API with local MMseqs2/Foldseek
+    required_keys: []
+    optional_keys:
+      - ncbi  # For BLAST
+
+  # Server 2: Genome & Gene Annotation
+  genome-annotation:
+    module: sequora_mcp.servers.genome_annotation_server_v2
+    description: Genome annotation, gene prediction, and genome completeness assessment
+    tools:
+      # Gene prediction
+      - prodigal_gene_prediction  # Bacterial/archaeal genes
+      - augustus_gene_prediction  # Eukaryotic genes
+      - td2_gene_prediction       # Deep learning gene finder
+      # RNA genes
+      - trnascan_se               # tRNA genes
+      - barrnap_rrna              # rRNA genes
+      # Quality & assessment
+      - busco_analysis            # Genome completeness
+      # Database queries
+      - query_refseq              # NCBI RefSeq annotations
+      - query_embl                # EMBL/ENA sequences
+      - query_ensembl_gene        # Ensembl gene metadata
+      # Utilities
+      - manipulate_gff            # AGAT GFF3/GTF manipulation
+      - lifton_liftover           # Coordinate liftover
+      - translate_dna_to_protein  # Translation
+    rate_limit: 2.0
+    execution_mode: hybrid  # API + local tools
+    required_keys: []
+    optional_keys:
+      - ncbi
+
+  # Server 3: Protein Function & Structure
+  protein-analysis:
+    module: sequora_mcp.servers.protein_analysis_server
+    description: Protein function annotation, structure prediction, and characterization
+    tools:
+      # Sequence & function
+      - search_uniprot            # UniProt database
+      - search_go_annotations     # GO annotations
+      - search_interpro_domains   # InterPro domains
+      - hmmer_domain_search       # HMMER Pfam domains
+      - scan_motifs               # InterProScan motifs
+      # Structure prediction
+      - esmfold_structure         # ESMFold (fast)
+      - alphafold_structure       # AlphaFold 2
+      - alphafold3_structure      # AlphaFold 3 (multi-modal)
+      # Localization
+      - predict_signal_peptide    # SignalP 6.0
+      - predict_transmembrane     # TMHMM 2.0
+      # Databases
+      - query_pdb_structures      # PDB experimental structures
+      # Variant effects
+      - predict_missense_pathogenicity  # AlphaMissense
+      # Structural search
+      - foldseek_structure_search # Foldseek (sole home as of 2026-08-17 — removed from sequence-search, was a duplicate)
+      # GO & pathways
+      - search_go_terms           # GO term search
+      - lookup_go_term            # GO term lookup
+      - query_kegg_pathway        # KEGG pathways
+      - query_reactome_pathway    # Reactome pathways
+      - query_orthodb_orthologs   # Evolutionary orthologs
+    rate_limit: 3.0
+    execution_mode: hybrid
+    required_keys: []
+    optional_keys:
+      - alphafold
+      - esm
+
+  # Server 4: Variant & Regulation Analysis
+  variant-regulation:
+    module: sequora_mcp.servers.variant_regulation_server
+    description: Genetic variants, gene regulation, and expression analysis
+    tools:
+      # Variant annotation
+      - query_clinvar             # ClinVar clinical variants
+      - annotate_variant_vep      # Ensembl VEP comprehensive annotation
+      - predict_missense_pathogenicity  # AlphaMissense (duplicate)
+      - predict_splice_effects    # OpenSpliceAI splice prediction
+      # Regulatory prediction
+      - predict_genomic_tracks    # AlphaGenome regulatory predictions
+      - predict_rnaseq_coverage   # Borzoi RNA-seq prediction
+      # Regulatory elements
+      - scan_jaspar               # TFBS
+      - query_ensembl_regulatory  # Ensembl regulatory features
+      # Expression
+      - query_gtex_expression     # GTEx tissue expression
+      - query_geo                 # GEO expression datasets
+      # RNA
+      - query_rnacentral          # RNAcentral non-coding RNA
+      # Context
+      - query_ensembl_gene        # Ensembl gene context (duplicate)
+      - search_uniprot            # UniProt variant annotations (duplicate)
+    rate_limit: 3.0
+    execution_mode: api_only
+    required_keys: []
+    optional_keys:
+      - ncbi
+
+  # Server 5: Pathways & Disease (merged from pathways-interactions + disease-clinical, 2026-05-15)
+  pathways-disease:
+    module: sequora_mcp.servers.pathways_disease_server
+    description: Protein interactions, pathway context, disease associations, drug targets, and pharmacogenomics
+    tools:
+      # Protein-protein interactions
+      - query_string_interactions # STRING PPI
+      - query_biogrid_interactions # BioGRID interactions (requires API key)
+      # Disease & clinical
+      - query_omim_diseases       # OMIM genetic diseases (requires API key)
+      - query_opentargets         # Open Targets drug-target database
+    rate_limit: 5.0
+    execution_mode: api_only
+    required_keys:
+      - biogrid  # BioGRID requires API key
+      - omim     # OMIM requires API key
+    optional_keys: []
+
+  # Server 7: Literature & Utilities
+  literature-utilities:
+    module: sequora_mcp.servers.literature_utilities_server
+    description: Literature search, visualization, and reporting
+    tools:
+      # Literature
+      - search_pubmed             # PubMed
+      - search_pmc                # PMC full-text
+      - search_biorxiv            # bioRxiv preprints
+      # Visualization
+      - create_expression_heatmap # Expression heatmaps
+      - create_sequence_logo      # Sequence logos
+      - create_go_enrichment_plot # GO enrichment plots
+      - create_phylogenetic_tree  # Phylogenetic trees
+      - create_plot               # Generic plots
+      # Reporting
+      - generate_report           # Report generation
+      # Utilities
+      - manipulate_gff            # AGAT (duplicate for utility context)
+    rate_limit: 3.0
+    execution_mode: api_only
+    required_keys: []
+    optional_keys:
+      - ncbi
+
+# Deprecated servers (v3.0) - Kept for backward compatibility
+# Will be removed in v4.0.0
+deprecated_servers:
+  dna-genomic:
+    replacement:
+      - sequence-search  # For search tools
+      - genome-annotation  # For annotation tools
+      - variant-regulation  # For variant tools
+    deprecation_date: "2026-03-01"
+    removal_date: "2026-09-01"  # v4.0.0
+
+  rna-transcriptomic:
+    replacement:
+      - variant-regulation  # All RNA tools moved here
+    deprecation_date: "2026-03-01"
+    removal_date: "2026-09-01"
+
+  protein:
+    replacement:
+      - sequence-search  # For search tools
+      - protein-analysis  # For analysis tools
+    deprecation_date: "2026-03-01"
+    removal_date: "2026-09-01"
+
+  pathway-systems:
+    replacement:
+      - protein-analysis  # For GO/pathways/orthologs
+      - pathways-disease  # For PPI, disease, drug-target, pharmacogenomics
+    deprecation_date: "2026-03-01"
+    removal_date: "2026-09-01"
+
+  literature-auxiliary:
+    replacement:
+      - literature-utilities  # Renamed only
+    deprecation_date: "2026-03-01"
+    removal_date: "2026-09-01"
+
+# Global server settings
+global:
+  # Transport protocol for MCP servers
+  transport: stdio
+
+  # Logging configuration
+  logging:
+    level: INFO
+    format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    file: logs/mcp_servers.log  # relative to the repo root (log_dir in sequora_mcp/paths.py)
+
+  # Rate limiting (can be overridden per-server)
+  default_rate_limit: 3.0  # req/sec
+
+  # Timeouts
+  api_timeout: 300  # 5 minutes for API calls
+  slurm_timeout: 3600  # 1 hour for SLURM jobs
+
+  # Retry settings
+  retry:
+    max_attempts: 3
+    backoff_multiplier: 2
+    max_backoff: 30  # seconds
+
+# Execution mode definitions
+execution_modes:
+  api_only:
+    description: "API-only execution (no SLURM fallback)"
+    prefer_api: true
+    allow_slurm: false
+
+  slurm_only:
+    description: "SLURM-only execution (no API)"
+    prefer_api: false
+    allow_slurm: true
+
+  hybrid:
+    description: "API-first with SLURM fallback and local tool support"
+    prefer_api: true
+    allow_slurm: true
+    allow_local: true
+
+# API Key Requirements Summary
+api_keys:
+  required:
+    - biogrid: "BioGRID interactions - Free academic keys at https://webservice.thebiogrid.org/"
+    - omim: "OMIM diseases - Free academic keys at https://omim.org/api"
+  recommended:
+    - ncbi: "NCBI E-utilities - Increases rate limit from 3/sec to 10/sec - https://www.ncbi.nlm.nih.gov/account/"
+  optional:
+    - alphafold: "AlphaFold 3 requires local model weights"
+    - esm: "ESMFold - public API available"
+
+# Tool Count by Server (v3.1.0) - recounted 2026-08-18 after two rounds of necessity
+# trims: pgap/bakta/dfast (comparison-method baselines, not Sequora tools),
+# query_protein_atlas, query_disgenet_diseases, query_pharmgkb, then glimmer_prediction
+# (redundant with prodigal) and predict_and_score_splice_sites (redundant duplicate of
+# variant-regulation's predict_splice_effects) — all per owner decision, 2026-08-18.
+# This block is the actual source the CLAUDE.md numbers are copied from, so keep it and
+# CLAUDE.md in sync going forward.
+tool_statistics:
+  sequence-search: 10       # was 11; foldseek_structure_search deduplicated to protein-analysis only
+  genome-annotation: 17     # was 22; removed bakta/dfast/pgap_annotation, glimmer_prediction, predict_and_score_splice_sites
+  protein-analysis: 19      # was 20; removed query_protein_atlas
+  variant-regulation: 9     # query_geo tried, hung past 30s on a real NCBI call, dropped
+  pathways-disease: 4       # was 6; removed query_disgenet_diseases and query_pharmgkb
+  literature-utilities: 9
+  total: 68
+  unique_tools: 68  # no known duplicates as of 2026-08-18

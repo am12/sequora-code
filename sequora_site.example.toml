@@ -1,0 +1,28 @@
+# Machine-specific settings for Sequora. Copy to sequora_site.toml (ignored by git)
+# and keep only the lines you need; every setting is optional. An environment
+# variable SEQUORA_<SETTING> (for example SEQUORA_DATA_DIR) overrides this file, and
+# SEQUORA_SITE_CONFIG can point at a settings file elsewhere.
+
+# Where the data lake lives. Defaults: data/ and mmseqs_databases/ in this checkout.
+# `sequora datalake download` writes to these locations and the tools read from them.
+# data_dir      = "/path/to/sequora-data/data"
+# mmseqs_db_dir = "/path/to/sequora-data/mmseqs_databases"
+
+# Model weights. Default: model_weights/ in this checkout.
+# models_dir       = "/path/to/models"                 # alphagenome_pytorch/, openfold/params/, torch_home/
+# openspliceai_dir = "/path/to/models/openspliceai"    # mane/<flank>nt/*.pt
+
+# Programs installed outside the pixi environment. Unset: found on PATH.
+# augustus_env      = "/path/to/conda/envs/augustus"
+# busco_bin         = "/path/to/conda/envs/busco/bin/busco"
+# interproscan      = "/path/to/interproscan-5.xx/interproscan.sh"
+# interproscan_cpus = 4
+
+# Logs, and the scripts and output of batch jobs the tools submit.
+# log_dir  = "/path/to/sequora/logs"
+# jobs_dir = "/path/to/sequora/jobs"
+
+# Slurm, for the few tools that submit batch jobs (openfold_structure).
+# slurm_partition = "normal"
+# slurm_python    = "/path/to/env/bin/python"          # default: the running interpreter
+# slurm_env_setup = "source /path/to/activate.sh"      # default: put the running env on PATH
