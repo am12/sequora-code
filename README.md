@@ -355,8 +355,8 @@ If you use Sequora, please cite:
 ```
 
 Questions and bug reports: please open an
-[issue](https://github.com/am12/sequora-code/issues), or write to Alan Mao
-(alanmao@stanford.edu) or James Zou (jamesz@stanford.edu).
+[issue](https://github.com/am12/sequora-code/issues), or write to me
+(alanmao@stanford.edu).
 
 ## License
 
