@@ -170,9 +170,10 @@ or run more slowly:
 | `NCBI_API_KEY` ([get one](https://account.ncbi.nlm.nih.gov/settings/)) | Raises the NCBI rate limit from 3 to 10 requests a second, for PubMed, PMC and ClinVar. |
 | `OMIM_API_KEY` ([request](https://omim.org/api)) | `query_omim_diseases`. |
 | `BIOGRID_API_KEY` ([get one](https://webservice.thebiogrid.org/)) | `query_biogrid_interactions`. |
+| `PAPERCLIP_API_KEY` | Adds the hosted `paperclip` literature server, which the agent prefers over PubMed for literature evidence: semantic search over full-text papers (PMC, bioRxiv, medRxiv, arXiv) plus FDA, clinical-trial and protein-database sources. Without it the agent uses `search_pubmed`, `search_pmc` and `search_biorxiv` instead. |
 
 Set these as environment variables. The keys can also go in `~/.keys/ncbi.key`,
-`~/.keys/omim.key` and `~/.keys/biogrid.key`.
+`~/.keys/omim.key`, `~/.keys/biogrid.key` and `~/.keys/paperclip.key`.
 
 ### 4. Check the setup
 
@@ -291,6 +292,13 @@ python examples/annotate_fasta.py proteins.fasta results/ --question "What does 
 | `literature-utilities` | 10 | PubMed, PMC, bioRxiv, variant literature, plots and reports |
 
 `sequora check --all` lists all 75 and whether each can run on your machine.
+
+A seventh server, `paperclip`, is a hosted literature service and joins this set
+automatically when `PAPERCLIP_API_KEY` or `~/.keys/paperclip.key` resolves. It is
+the agent's first choice for literature evidence; with no key the six local servers
+above are the whole set and literature questions go to PubMed, PMC and bioRxiv.
+Only its read-only tools are offered — the ones that would modify a paperclip
+account are blocked — and a run under a knowledge cutoff blocks the server outright.
 
 Three tools need software that the environments do not include. Without it,
 the tool reports that it is unavailable and the agent works with the others:

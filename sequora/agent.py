@@ -179,6 +179,38 @@ def get_paperclip_disallowed_tools() -> List[str]:
     return [f"mcp__paperclip__{t}" for t in PAPERCLIP_WRITE_TOOLS]
 
 
+def paperclip_in_play(server_names: Optional[List[str]] = None) -> bool:
+    """Whether paperclip should be started for this server selection.
+
+    Credential-gated, not opt-in. The system prompt names paperclip as the first choice for
+    literature evidence, so leaving it out of the default set made the prompt point at a
+    server that was never started: measured over studies 05 and 06 (5,297 C. auris proteins,
+    2026-12), not one paperclip call was made and search_pubmed carried all literature work.
+
+    What the opt-in default was protecting against -- a keyless install registering a server
+    that 401s, which makes the agent abandon MCP and drive Bash by hand (44 calls, $0.3148,
+    2026-11-07) -- is already handled by the key check here and in _paperclip_server_config():
+    with no credential paperclip is left out exactly as before. Callers that name servers
+    explicitly still have to name paperclip to get it.
+    """
+    if server_names is not None and "paperclip" not in server_names:
+        return False
+    if get_paperclip_key():
+        return True
+    if server_names is not None:
+        logger.warning(
+            "paperclip was requested but no API key was found "
+            "(PAPERCLIP_API_KEY or ~/.keys/paperclip.key); "
+            "skipping it so the agent does not call an unauthenticated server"
+        )
+    else:
+        logger.info(
+            "paperclip has no API key (PAPERCLIP_API_KEY or ~/.keys/paperclip.key); "
+            "literature evidence will come from the literature-utilities server instead"
+        )
+    return False
+
+
 def get_mcp_server_configs(server_names: Optional[List[str]] = None) -> Dict[str, McpStdioServerConfig]:
     """
     Get MCP server configurations for Claude Agent SDK.
@@ -291,17 +323,13 @@ def get_mcp_server_configs(server_names: Optional[List[str]] = None) -> Dict[str
     if all_configs["paperclip"] is None:
         del all_configs["paperclip"]
 
+    # paperclip is credential-gated rather than opt-in: in the default set when a key
+    # exists, absent when it does not (see paperclip_in_play). A keyless install never
+    # registers it, which is what the earlier opt-in default was protecting against.
+    if not paperclip_in_play(server_names):
+        all_configs.pop("paperclip", None)
     if server_names is None:
-        # paperclip is OPT-IN, not a default. It is a hosted HTTP MCP server at
-        # paperclip.gxl.ai that requires credentials: an unauthenticated request
-        # returns 401. Including an unreachable server in the default set does
-        # not degrade gracefully -- measured 2026-11-07 on a clean install, the
-        # agent loses its MCP tools entirely and falls back to driving Bash by
-        # hand (44 calls, $0.3148, and the project forbids that workaround),
-        # versus 8 real MCP tool calls for $0.0697 with the six local servers.
-        # So a user without paperclip access -- which is every new user -- got a
-        # broken default. Name it explicitly in server_names to use it.
-        return {name: cfg for name, cfg in all_configs.items() if name != "paperclip"}
+        return all_configs
     return {name: cfg for name, cfg in all_configs.items() if name in server_names}
 
 
@@ -365,21 +393,13 @@ def get_allowed_tools(server_names: Optional[List[str]] = None) -> List[str]:
             if has_mcp_tool_decorator:
                 tools.append(f"mcp__{server_name}__{node.name}")
 
-    # External MCP servers (not discoverable by AST parsing).
-    # Matches get_mcp_server_configs: paperclip is opt-in, so it is only an allowed
-    # tool when explicitly requested, and only when a credential exists -- listing
-    # tools whose server never started makes the agent attempt them and fail.
+    # External MCP servers (not discoverable by AST parsing). Gated by the same
+    # predicate get_mcp_server_configs uses, so the allowed list can never name tools
+    # whose server was not started -- the agent would attempt them and fail.
     # Only the read-only tools are allowed; the account-mutating ones are returned
     # by get_paperclip_disallowed_tools() for the caller to pass as disallowed_tools.
-    if server_names is not None and "paperclip" in server_names:
-        if get_paperclip_key():
-            tools.extend(f"mcp__paperclip__{t}" for t in PAPERCLIP_READ_TOOLS)
-        else:
-            logger.warning(
-                "paperclip was requested but no API key was found "
-                "(PAPERCLIP_API_KEY or ~/.keys/paperclip.key); "
-                "skipping its tools so the agent does not call an unauthenticated server"
-            )
+    if paperclip_in_play(server_names):
+        tools.extend(f"mcp__paperclip__{t}" for t in PAPERCLIP_READ_TOOLS)
 
     deduped = sorted(set(tools))
     logger.info("Discovered %d allowed MCP tools from server modules", len(deduped))
@@ -730,7 +750,7 @@ class SequenceAnalysisAgent:
             # them explicitly rather than trusting the model to avoid them).
             disallowed_tools=(
                 get_paperclip_disallowed_tools()
-                if (self.mcp_servers_subset and "paperclip" in self.mcp_servers_subset)
+                if paperclip_in_play(self.mcp_servers_subset)
                 else []
             ),
             tools=["Read", "ToolSearch"] if self.verification_ledger is not None else None,

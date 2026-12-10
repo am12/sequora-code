@@ -87,9 +87,14 @@ TIER_A_BLOCKED: Dict[str, str] = {
     "blast_nucleotide": (
         "same live-nr self-hit defline leak as blast_protein; use mmseqs_nucleotide"
     ),
-    # --- external literature MCP with no date parameter ----------------------------
-    # Normally not even connected (it is excluded from the server subset), but blocked
-    # defensively so a future caller that forgets cannot silently reintroduce it.
+}
+
+#: Whole MCP servers blocked under a cutoff, matched on the server segment of the tool name.
+#: TIER_A_BLOCKED is keyed on the tool suffix, which cannot express "every tool on this
+#: server": `mcp__paperclip__search` has suffix `search`, so a "paperclip" entry there never
+#: matched anything. That was latent while paperclip was excluded from the server set and
+#: became live on 2026-12-10, when paperclip became part of the credential-gated default.
+TIER_A_BLOCKED_SERVERS: Dict[str, str] = {
     "paperclip": (
         "external literature/UniProt MCP whose --year-max covers papers but not protein "
         "records, so it can return a live UniProt entry for the query"
@@ -293,6 +298,12 @@ class CutoffGuard:
         """`mcp__protein-analysis__search_go_terms` -> `search_go_terms`."""
         return tool_name.rsplit("__", 1)[-1]
 
+    @staticmethod
+    def _server(tool_name: str) -> str:
+        """`mcp__paperclip__search` -> `paperclip`; `Bash` -> `''`."""
+        parts = tool_name.split("__")
+        return parts[1] if len(parts) >= 3 and parts[0] == "mcp" else ""
+
     def _record(self, iv: Intervention) -> None:
         self.interventions.append(iv)
         log = logger.warning if iv.severity in ("warn", "critical") else logger.info
@@ -338,8 +349,9 @@ class CutoffGuard:
             else:
                 return {}
 
-        if suffix in TIER_A_BLOCKED:
-            why = TIER_A_BLOCKED[suffix]
+        server = self._server(tool_name)
+        if suffix in TIER_A_BLOCKED or server in TIER_A_BLOCKED_SERVERS:
+            why = TIER_A_BLOCKED.get(suffix) or TIER_A_BLOCKED_SERVERS[server]
             alt = TIER_A_ALTERNATIVES.get(suffix, "")
             reason = (
                 f"BLOCKED by knowledge-cutoff policy (T0={self.cutoff_str}). "
