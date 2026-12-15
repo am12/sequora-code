@@ -1,26 +1,27 @@
 # Sequora
 
-Sequora is an AI agent that annotates biological sequences. Give it a DNA, RNA or
-protein sequence and a question, and it decides which bioinformatics tools to run
+Sequora is an AI agent that annotates biological sequences. Given a DNA, RNA or
+protein sequence and a question, it decides which bioinformatics tools to run
 (homology search, domain and structure analysis, genome annotation, variant effect
 prediction, pathway and literature databases), reads their output, and returns
-structured claims. Every claim says what kind of statement it is, how confident
+structured claims. Every claim is associated with a claim type (gene identity, domain, pathogenicity, etc.), how confident
 the agent is, and which alignments, database records or papers support it, so
-you can check the reasoning instead of taking it on trust.
+you can audit the reasoning trace. 
 
-The agent is Claude Sonnet 5.5 running through the Claude Agent SDK. It reaches 75
+The base agent here is Claude Sonnet 5.5 running through the Claude Agent SDK. It reaches 75
 tools through six [Model Context Protocol](https://modelcontextprotocol.io)
 servers, which run locally next to it. Some tools call public web services
 (UniProt, InterPro, NCBI, Ensembl, PDB and others), and some run programs such as
 MMseqs2, BLAST+ and HMMER against a local copy of the reference databases, which
-this repository calls the data lake.
+we call the data lake. *We note that the paper's results were largely run on the Sonnet 4.6 model,
+as that was the most recent model at the time of the study.*
 
 <p align="center">
   <img src="docs/overview.png" alt="Sequora's tool servers, claim and evidence structure, optional critic, and case studies" width="820">
 </p>
 
 This repository has everything needed to run Sequora: the agent, its tool
-servers, locked software environments, and a downloader that builds the data
+servers, software environments, and a downloader that builds the data
 lake from the original public sources.
 
 [Setup](#setup) · [Running Sequora](#running-sequora) · [Tools](#tools) · [Good to know](#good-to-know) · [Citation](#citation) · [License](#license)
@@ -31,8 +32,8 @@ lake from the original public sources.
 
 | | |
 |---|---|
-| Operating system | Linux on x86-64. Tested on Ubuntu 24.04 and CentOS 7 (glibc 2.17). macOS on Apple silicon can install the `minimal` and `standard` environments, but we have not tested it. |
-| Disk | 3 GB for the `standard` environment (7 GB for `full`) and 11–13 GB for the data lake. The optional large datasets add up to 170 GB. |
+| Operating system | Linux on x86-64. Tested on Ubuntu 24.04 and CentOS 7 (glibc 2.17). macOS on Apple silicon can install the `minimal` and `standard` environments. |
+| Disk | 3 GB for the `standard` environment (7 GB for `full`) and 11–13 GB for the complete data lake. The optional large datasets add up to 170 GB. |
 | Memory | 8 GB is enough to run analyses. Building the optional UniRef50 index needs about 100 GB of memory. |
 | Network | Internet access for the Claude API, for tools that query public databases, and to download the data lake. |
 | API key | An [Anthropic API key](https://console.anthropic.com/settings/keys). An analysis with the default model typically costs $0.10–0.25. |
@@ -56,26 +57,26 @@ cd sequora-code
 pixi install -e standard
 ```
 
-Pick the environment by the tools you need. Most people want `standard`.
+Pick the environment based on the tools you need. For most uses, `standard` is sufficient.
 
 | Environment | Size | Adds |
 |---|---|---|
-| `minimal` | 0.8 GB | The agent and every tool that calls a web service. No compiled programs. |
+| `minimal` | 0.8 GB | The agent and every tool that calls a web service, without compiled programs. This is designed to be lightweight, but may encounter API bottlenecking. |
 | `standard` | 3 GB | MMseqs2, BLAST+, HMMER and DIAMOND for homology and domain search, local Foldseek, the AlphaMissense table reader, and plotting. |
-| `full` | 7 GB | Gene finding and genome annotation (Prodigal, AUGUSTUS, tRNAscan-SE, barrnap, BUSCO, AGAT, Liftoff, minimap2) and PyTorch for the splice-site predictor. |
+| `full` | 7 GB | Gene finding and genome annotation (Prodigal, AUGUSTUS, tRNAscan-SE, barrnap, BUSCO, AGAT, Liftoff, minimap2) and PyTorch for splice site prediction and custom tools. |
 | `dev` | 7 GB | `full` plus pytest. |
 
 On older Linux systems with glibc below 2.28 (CentOS or RHEL 7, which many
 clusters still run), add `-el7` to the name: `pixi install -e standard-el7`.
 Check your version with `ldd --version`.
 
-Every command below runs inside the environment. Either open a shell in it with
+The following commands run inside the environment. Either open a shell in it with
 `pixi shell -e standard`, or put `pixi run -e standard` in front of each command.
 
 ### 2. Download the data lake
 
 The data lake is the set of reference databases the local tools search. It is
-not stored in this repository: `sequora datalake download` fetches each dataset
+not stored in this repository. `sequora datalake download` fetches each dataset
 from its original source and builds the search indexes on your machine. To see
 what is available and what you already have:
 
@@ -84,14 +85,13 @@ sequora datalake list
 ```
 
 Download the required tier first (11 GB on disk; about 15 minutes, depending
-mostly on how fast EBI's servers are that day):
+mostly on how fast EBI's servers are):
 
 ```bash
 sequora datalake download
 ```
 
-and, if you have room, the recommended tier as well (1.8 GB more, another 15
-minutes):
+and, if you have room, the recommended tier as well (1.8 GB additional):
 
 ```bash
 sequora datalake download recommended
@@ -154,7 +154,7 @@ Sequora needs an Anthropic API key. Set it in your shell:
 export ANTHROPIC_API_KEY="sk-ant-..."
 ```
 
-or save it in a file that only you can read, which Sequora loads automatically:
+or save it in a private, read-only file, which Sequora loads automatically:
 
 ```bash
 mkdir -p ~/.keys && chmod 700 ~/.keys
@@ -172,8 +172,8 @@ or run more slowly:
 | `BIOGRID_API_KEY` ([get one](https://webservice.thebiogrid.org/)) | `query_biogrid_interactions`. |
 | `PAPERCLIP_API_KEY` | Adds the hosted `paperclip` literature server, which the agent prefers over PubMed for literature evidence: semantic search over full-text papers (PMC, bioRxiv, medRxiv, arXiv) plus FDA, clinical-trial and protein-database sources. Without it the agent uses `search_pubmed`, `search_pmc` and `search_biorxiv` instead. |
 
-Set these as environment variables. The keys can also go in `~/.keys/ncbi.key`,
-`~/.keys/omim.key`, `~/.keys/biogrid.key` and `~/.keys/paperclip.key`.
+These should be exported as environment variables (see Anthropic API key example above). The keys can also go in `~/.keys/ncbi.key`,
+`~/.keys/omim.key`, `~/.keys/biogrid.key`, and `~/.keys/paperclip.key`.
 
 ### 4. Check the setup
 
@@ -182,9 +182,8 @@ sequora check
 ```
 
 This lists every tool that cannot run or is running in a reduced mode, and what
-it is missing: a program from a larger environment, a dataset, or a setting. It
-is a static check and costs nothing. With the `standard` environment and the
-required and recommended datasets, 51 of the 75 tools are ready and 7 more run
+it is missing. With the `standard` environment and the
+required and recommended datasets, 51 of the 75 tools should be ready and 7 more run
 in a reduced mode; the rest need the `full` environment, an optional dataset or
 an API key.
 
@@ -240,8 +239,8 @@ A preset fixes the models and how the agent works. `sequora presets` lists them.
 | `fast_haiku` | Claude Haiku 4.5 | Fastest and cheapest, for quick looks. |
 | `cost_optimized_ac` | Sonnet 5.5, Haiku 4.5 critic | A second model reviews each claim against the tool evidence and adjusts its confidence. |
 | `balanced_ac` | Sonnet 5.5, Sonnet 5.5 critic | A stronger review. |
-| `efficient_ac` | Sonnet 5.5, Haiku 4.5 auditor | Experimental: a bounded evidence audit with at most one repair. |
-| `paper_sonnet_4_6` | Claude Sonnet 4.6 | The setup behind the paper's results, and the only one with calibrated confidence scores. |
+| `efficient_ac` | Sonnet 5.5, Haiku 4.5 auditor | Experimental: bounded evidence audit with at most one repair. |
+| `paper_sonnet_4_6` | Claude Sonnet 4.6 | The setup behind the paper's results (contains the custom calibration head). |
 
 ### From Python
 
@@ -269,15 +268,15 @@ done, so you can stop and restart it:
 python examples/annotate_fasta.py proteins.fasta results/ --question "What does this protein do?"
 ```
 
-### What a result contains
+### Result output format
 
 | Field | Contents |
 |---|---|
 | `summary` | A short answer in prose, with citations. |
-| `claims` | The claims. Each has a `claim_type` (such as `gene_identity`, `homology`, `function`, `domain` or `pathogenicity`), a `statement`, a `confidence` between 0 and 1, and its `evidence`: the source database or paper, the accession or PubMed ID, and a description. |
-| `tool_calls` | Every tool the agent called, with its arguments, whether it succeeded, and a summary of the output. |
-| `confidence_calibration` | Whether confidence scores were calibrated, the original scores, and the reason if they were left raw. |
-| `total_cost_usd`, `processing_time`, `num_turns` | What the run cost and how long it took. |
+| `claims` | The claims. Each has a `claim_type` (such as `gene_identity`, `homology`, `function`, `domain` or `pathogenicity`), a `statement`, a `confidence` between 0 and 1, and its `evidence`: the source database or paper, the accession or PubMed ID, etc. |
+| `tool_calls` | Every tool the agent called and a summary of the output. |
+| `confidence_calibration` | Confidence scores, the original scores, and the reason if they were left raw. |
+| `total_cost_usd`, `processing_time`, `num_turns` | Run cost and time. |
 | `truncated` | `true` if the agent ran out of turns before finishing. |
 
 ## Tools
@@ -293,15 +292,15 @@ python examples/annotate_fasta.py proteins.fasta results/ --question "What does 
 
 `sequora check --all` lists all 75 and whether each can run on your machine.
 
-A seventh server, `paperclip`, is a hosted literature service and joins this set
+`paperclip` is a hosted literature service and joins this set
 automatically when `PAPERCLIP_API_KEY` or `~/.keys/paperclip.key` resolves. It is
 the agent's first choice for literature evidence; with no key the six local servers
 above are the whole set and literature questions go to PubMed, PMC and bioRxiv.
 Only its read-only tools are offered — the ones that would modify a paperclip
 account are blocked — and a run under a knowledge cutoff blocks the server outright.
 
-Three tools need software that the environments do not include. Without it,
-the tool reports that it is unavailable and the agent works with the others:
+Three tools require software to be separately downloaded. Without it,
+the tool will report that it is unavailable and the agent works with the others:
 
 - `openfold_structure` runs AlphaFold2 locally through
   [OpenFold](https://github.com/aqlaboratory/openfold), which has to be built
@@ -324,13 +323,13 @@ Otherwise it submits a job to EBI.
 
 ## Good to know
 
-- **Your sequences leave your machine.** The agent sends your sequence and
+- **Sequences leave your machine.** The agent sends your sequence and
   question to the Claude API, and many tools send the sequence to public
   services such as EBI, NCBI, UniProt, the ESM Atlas, Foldseek and ColabFold. Do
   not use Sequora on sequences you are not allowed to share with these services.
 - **Confidence scores.** The confidence calibration fitted in the paper applies
   to Claude Sonnet 4.6 with the standard system prompt, so only the
-  `paper_sonnet_4_6` preset gets calibrated scores. With the default Sonnet 5.5,
+  `paper_sonnet_4_6` preset will receive calibrated scores. With the default Sonnet 5.5,
   the scores are the agent's own, and `confidence_calibration` in the result
   says which applies.
 - **Results vary between runs**, as they do with any language model, and depend
