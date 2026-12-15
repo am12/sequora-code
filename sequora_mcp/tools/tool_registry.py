@@ -991,7 +991,7 @@ TOOL_REGISTRY: Dict[str, ToolDefinition] = {
         class_name="HMMERTool",
         module="sequora_mcp.tools.hmmer_tools",
         server=Server.PROTEIN,
-        description="Search for protein domains using HMMER profile HMMs against Pfam database (21,979 families). Core engine for domain detection.",
+        description="Search for protein domains using HMMER profile HMMs against Pfam-A database (27,481 families). Core engine for domain detection.",
         parameters=[
             PARAM_SEQUENCE,
             ToolParameter("database", str, "Target database (pfam, gene3d, tigrfams, custom)", default="pfam"),

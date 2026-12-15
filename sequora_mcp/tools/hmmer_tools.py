@@ -25,7 +25,7 @@ class HMMERTool(BioinformaticsTool):
     HMMER profile HMM search tool.
 
     Searches protein sequences against:
-    - Pfam database (21,979 families)
+    - Pfam-A database (27,481 families)
     - Custom HMM profiles
     - Domain databases
 
