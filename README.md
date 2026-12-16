@@ -354,7 +354,7 @@ If you use Sequora, please cite:
 
 ```bibtex
 @article{mao2026sequora,
-  title   = {Decoding biological sequences through agentic reasoning using Sequora},
+  title   = {Sequora: Decoding biological sequences through agentic reasoning},
   author  = {Mao, Alan and Zhang, Harrison G. and Lew-Smith, Jodi and Gao, Yifan and
              Weng, Shuai and Sonnenburg, Justin and Sherlock, Gavin and Walker, Nia and Zou, James Y.},
   year    = {2026}
