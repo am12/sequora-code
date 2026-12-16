@@ -1,0 +1,57 @@
+cff-version: 1.2.0
+message: "If you use Sequora, please cite the paper below."
+title: "Sequora"
+version: 1.0.0
+repository-code: "https://github.com/am12/sequora-code"
+license: MIT
+authors:
+  - given-names: Alan
+    family-names: Mao
+    affiliation: Stanford University
+  - given-names: Harrison G.
+    family-names: Zhang
+    affiliation: Stanford University
+  - given-names: Jodi
+    family-names: Lew-Smith
+    affiliation: Stanford University
+  - given-names: Yifan
+    family-names: Gao
+    affiliation: Stanford University
+  - given-names: Shuai
+    family-names: Weng
+    affiliation: Stanford University
+  - given-names: Justin
+    family-names: Sonnenburg
+    affiliation: Stanford University
+  - given-names: Gavin
+    family-names: Sherlock
+    affiliation: Stanford University
+  - given-names: Nia
+    family-names: Walker
+    affiliation: Claremont McKenna College
+  - given-names: James Y.
+    family-names: Zou
+    affiliation: Stanford University
+preferred-citation:
+  type: article
+  title: "Sequora: Decoding biological sequences through agentic reasoning"
+  year: 2026
+  authors:
+    - given-names: Alan
+      family-names: Mao
+    - given-names: Harrison G.
+      family-names: Zhang
+    - given-names: Jodi
+      family-names: Lew-Smith
+    - given-names: Yifan
+      family-names: Gao
+    - given-names: Shuai
+      family-names: Weng
+    - given-names: Justin
+      family-names: Sonnenburg
+    - given-names: Gavin
+      family-names: Sherlock
+    - given-names: Nia
+      family-names: Walker
+    - given-names: James Y.
+      family-names: Zou

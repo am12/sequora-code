@@ -1,0 +1,216 @@
+# Sequora's environments, managed by pixi (https://pixi.sh).
+#
+# pixi rather than pip alone: about fifteen of the tools run compiled programs
+# (MMseqs2, BLAST+, HMMER, Foldseek, minimap2, Prodigal, AUGUSTUS, ...) that come
+# from bioconda, not PyPI. pixi installs conda and PyPI packages together from
+# one lock file.
+#
+#     minimal   the agent and every tool that calls a web API
+#     standard  + homology search, domains, local Foldseek, variant tables, figures
+#     full      + genome annotation and the PyTorch-backed predictors
+#     dev       full + pytest
+#
+# Use the -el7 variants on Linux hosts with glibc older than 2.28 (CentOS/RHEL 7).
+# Reference databases are not part of the environment: see `sequora datalake`.
+
+[workspace]
+name = "sequora"
+version = "1.0.0"
+description = "Sequora: an evidence-based agent for biological sequence annotation"
+channels = ["conda-forge", "bioconda"]
+# linux-64 is the tested platform. osx-arm64 is declared so the lock solves on
+# Apple silicon for development; several bioconda programs (AUGUSTUS, AGAT) have
+# thinner macOS coverage, so the annotation feature is linux-64 only below.
+platforms = [
+    "linux-64",
+    "osx-arm64",
+    # Named variant for CentOS/RHEL 7 hosts (glibc 2.17), used by the *-el7
+    # environments via [feature.el7]. conda-forge's baseline moved to glibc 2.28
+    # in 2023, so those hosts need older builds of a few packages.
+    { name = "linux-64-el7", platform = "linux-64", glibc = "2.17", linux = "3.10" },
+]
+
+[dependencies]
+python = "3.11.*"
+
+# ---------------------------------------------------------------- core (always)
+# Everything needed to run the agent and the tools that are pure API calls:
+# UniProt, GO, KEGG, Reactome, InterPro, STRING, OMIM, Open Targets, PDB,
+# literature search, the ESM Atlas tools, and the hosted Foldseek/ESMFold paths.
+[feature.core.dependencies]
+httpx = ">=0.27"
+requests = ">=2.31"
+aiohttp = ">=3.9"
+biopython = ">=1.83"
+numpy = ">=1.26,<2"
+pandas = ">=2.0"
+networkx = ">=3.0"
+obonet = ">=1.1"
+pyyaml = ">=6.0"
+jsonschema = ">=4.0"
+python-dotenv = ">=1.0"
+click = ">=8.0"
+anthropic = ">=0.97"
+# Pin below 2.0: mcp 2.x renamed FastMCP to MCPServer and changed other APIs,
+# so `from mcp.server.fastmcp import FastMCP` -- which every server module uses
+# -- raises ModuleNotFoundError. Caught by a clean pixi install resolving 2.x.
+# Migrating the servers to the 2.x API is separate work; until then this pin is
+# load-bearing.
+mcp = ">=1.0,<2"
+
+[feature.core.pypi-dependencies]
+# Not on conda-forge at a usable version.
+claude-agent-sdk = ">=0.2.190"   # bundles the Claude Code CLI the agent runs
+fastmcp = ">=0.2.0"
+# The project itself, editable so the checkout is what runs.
+sequora = { path = ".", editable = true }
+
+# ------------------------------------------------------------------- homology
+# search_homologs cascade, mmseqs_protein/nucleotide, blast_protein/nucleotide,
+# hmmer_domain_search, identify_species (local SILVA path).
+# BLAST must be >=2.16: the v5-format Swiss-Prot database this project builds is
+# unreadable by older releases, such as the 2.11 many clusters provide as a module.
+[feature.homology.dependencies]
+mmseqs2 = ">=15.6f452"
+blast = ">=2.16"
+hmmer = ">=3.4"
+diamond = ">=2.1"
+
+# ------------------------------------------------------------------ structure
+# foldseek_structure_search local path. The hosted search.foldseek.com API and
+# ESMFold2 need nothing installed, so structure prediction works in `minimal`
+# too; this feature only adds the local binary and secondary-structure assignment.
+[feature.structure.dependencies]
+foldseek = ">=10"
+
+# -------------------------------------------------------------------- variant
+# predict_missense_pathogenicity reads a local tabix-indexed AlphaMissense
+# table; lookup_snp / annotate_variant_vep are API-backed.
+[feature.variant.dependencies]
+htslib = ">=1.19"      # provides tabix + bgzip
+pysam = ">=0.22"
+
+# ----------------------------------------------------------------- annotation
+# Gene finding and GFF manipulation: prodigal_gene_prediction,
+# augustus_gene_prediction, trnascan_se, barrnap_rrna, busco_analysis,
+# manipulate_gff, lifton_liftover, validate_gene_models, align_to_human_genome.
+# linux-64 only: AUGUSTUS and AGAT are poorly covered on osx-arm64.
+[feature.annotation]
+platforms = ["linux-64"]
+
+[feature.annotation.dependencies]
+prodigal = ">=2.6.3"
+augustus = ">=3.5"
+trnascan-se = ">=2.0"
+barrnap = ">=0.9"
+busco = ">=5.7"
+agat = ">=1.4"
+liftoff = ">=1.6"
+minimap2 = ">=2.28"
+samtools = ">=1.19"
+gffutils = ">=0.13"
+pyfaidx = ">=0.8"
+
+# ------------------------------------------------------------------------- ml
+# PyTorch-backed local inference: predict_genomic_tracks (AlphaGenome),
+# predict_splice_effects (OpenSpliceAI). CPU build by default -- request a CUDA
+# build explicitly if you have a GPU, since the CPU wheel is much smaller.
+[feature.ml.dependencies]
+pytorch = { version = ">=2.2", channel = "conda-forge" }
+safetensors = ">=0.4"
+einops = ">=0.8"
+# openspliceai depends on h5py. Taking h5py (and its HDF5 library) from conda
+# rather than letting uv build the wheel from source: there is no matching
+# manylinux wheel for this interpreter, so the source build runs and fails with
+# "Unable to load dependency HDF5 / libhdf5.so: cannot open shared object file".
+# pixi satisfies the PyPI requirement from these conda packages.
+hdf5 = ">=1.14"
+h5py = ">=3.11"
+# Same reason as h5py: supply openspliceai's heavier requirements from conda so
+# uv does not fall back to compiling them. Left to uv, scikit-learn pulls a
+# scipy source build that fails on "Dependency OpenBLAS not found".
+scikit-learn = ">=1.4"
+scipy = ">=1.11"
+psutil = ">=5.9"
+tqdm = ">=4.65"
+mappy = ">=2.28"
+
+[feature.ml.pypi-dependencies]
+# predict_splice_effects. This is the real OpenSpliceAI
+# (github.com/Kuanhao-Chao/OpenSpliceAI), verified against its PyPI metadata.
+#
+# Two sibling packages are deliberately NOT listed, because installing the wrong
+# thing is worse than leaving the tool unavailable with a clear message:
+#   alphagenome-pytorch -- the project uses a source clone of
+#     genomicsxai/alphagenome-pytorch; the PyPI name is a different project
+#     (TOOL_ENVIRONMENT.md records this trap), and it needs 920 MB of weights.
+#   openfold -- PyPI holds a 0.0.1 placeholder; the usable v1.0.1 tag's setup.py
+#     unconditionally builds a CUDA extension, and v2.2.0 is incompatible with
+#     fair-esm's 2022 checkpoint. See docs/SETUP.md.
+openspliceai = ">=0.0.7"
+# Secondary structure from predicted coordinates in esmfold_structure. It lives
+# here, not in `structure`, because it requires torch: with conda pytorch
+# present pixi maps that requirement onto the 28 MB CPU build, but in an
+# environment without it uv resolves torch from PyPI and drags in ~2.5 GB of
+# wheels plus triton for one optional feature. esmfold_structure degrades
+# gracefully when pydssp is absent, so `standard` simply omits the
+# secondary-structure field.
+pydssp = ">=0.9.1"
+
+# ------------------------------------------------------------------------ viz
+# create_plot, create_sequence_logo, create_expression_heatmap,
+# create_phylogenetic_tree, create_go_enrichment_plot, generate_report.
+[feature.viz.dependencies]
+matplotlib-base = ">=3.8"
+seaborn = ">=0.13"
+markdown = ">=3.5"
+
+[feature.viz.pypi-dependencies]
+xhtml2pdf = ">=0.2"
+
+# ------------------------------------------------------------------------ dev
+[feature.dev.tasks]
+# Lives on the dev feature because that is what provides pytest; defining it
+# globally would offer a `pixi run test` that fails in minimal/standard/full.
+test = { cmd = "pytest tests/ -m 'not network' -q", description = "Offline test suite" }
+test-net = { cmd = "pytest tests/ -q", description = "Full suite incl. network tests" }
+
+[feature.dev.dependencies]
+pytest = ">=7.4"
+pytest-asyncio = ">=0.21"
+black = ">=23.7"
+flake8 = ">=6.1"
+
+# ----------------------------------------------------------------------- el7
+# Old-glibc hosts (CentOS/RHEL 7, glibc 2.17) -- Stanford's Sherlock is one.
+# conda-forge moved its baseline to glibc 2.28 in 2023, so the newest builds of
+# a few packages refuse to install there. Measured on Sherlock: of 557 locked
+# packages exactly three demand glibc >= 2.28 -- libraqm (via pillow, so the viz
+# feature), onednn (via pytorch, so the ml feature), and a sysroot build
+# dependency. Every bioinformatics binary is fine on 2.17.
+#
+# Declaring the floor here makes the solver choose builds that actually run on
+# such a host, instead of failing or -- worse -- installing binaries that
+# segfault at runtime. Do NOT "fix" this by mocking CONDA_OVERRIDE_GLIBC: that
+# tells the solver a lie and defers the failure to execution.
+#
+# Combine it with the normal features via the *-el7 environments below. Modern
+# Linux users should ignore all of this and use the plain environments, which
+# get the newer builds.
+[feature.modern]
+platforms = ["linux-64", "osx-arm64"]
+
+[feature.el7]
+platforms = ["linux-64-el7"]
+
+[environments]
+minimal  = ["modern", "core"]
+standard = ["modern", "core", "homology", "structure", "variant", "viz"]
+full     = ["modern", "core", "homology", "structure", "variant", "viz", "annotation", "ml"]
+dev      = ["modern", "core", "homology", "structure", "variant", "viz", "annotation", "ml", "dev"]
+
+# CentOS/RHEL 7 variants (glibc 2.17). Same tools, older builds where required.
+minimal-el7  = ["core", "el7"]
+standard-el7 = ["core", "homology", "structure", "variant", "viz", "el7"]
+full-el7     = ["core", "homology", "structure", "variant", "viz", "annotation", "ml", "el7"]
+dev-el7      = ["core", "homology", "structure", "variant", "viz", "annotation", "ml", "dev", "el7"]

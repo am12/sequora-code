@@ -1,0 +1,23 @@
+# The data lake and model weights (large; rebuilt with `sequora datalake download`)
+/data/
+/mmseqs_databases/
+/model_weights/
+
+# Machine-specific settings and secrets
+sequora_site.toml
+sequora_site.sh
+.env
+
+# Runtime output
+/logs/
+/slurm_jobs/
+.sequora_sequence_*.fasta
+
+# Environments and caches
+.pixi/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
